@@ -136,6 +136,7 @@ class WirecastWorker(threading.Thread):
         self.on_status = on_status or (lambda snapshot: None)
         self.jobs = queue.Queue()
         self.last_seen = float("-inf")
+        self.return_camera = None  # outgoing ID, incoming ID and deadline during a fade
         self.snapshot = None
         self.error = "Connecting to Wirecast"
         self.updated = 0.0
@@ -209,10 +210,13 @@ class WirecastWorker(threading.Thread):
                 try:
                     if catalog is None or now - catalog_at > 5:
                         catalog, catalog_at = backend.catalog(), now
-                    self.snapshot, self.error = self.look(backend, catalog), None
+                    snap = self.look(backend, catalog)
+                    self.snapshot, self.error = self.queue_previous(backend, snap), None
                 except UserError as e:
+                    self.return_camera = None
                     catalog, self.error = None, str(e)
                 except Exception as e:
+                    self.return_camera = None
                     catalog, self.error = None, f"Wirecast error: {e}"
                 self.updated = time.monotonic()
                 next_poll = self.updated + 0.7
@@ -230,6 +234,7 @@ class WirecastWorker(threading.Thread):
 
     def _do_arrange(self, backend, wanted):
         """Set the preview of each layer in {layer: shot id}."""
+        self.return_camera = None  # an explicit choice supersedes a pending return
         layers = backend.status()["layers"]
         for i in GO_ORDER:
             if i in wanted and layers[i - 1]["preview"] != wanted[i]:
@@ -237,20 +242,57 @@ class WirecastWorker(threading.Thread):
                 backend.select(i, wanted[i])
         return self.look(backend)
 
-    def _do_go(self, backend, expected):
-        layers = self.look(backend)["layers"]
+    def queue_previous(self, backend, snap):
+        """Only touch preview once the requested camera is actually on air."""
+        if self.return_camera is None:
+            return snap
+        old, new, deadline = self.return_camera
+        self.return_camera = None
+        layer = snap["layers"][CAMERA_LAYER - 1]
+        if snap["autolive"] or time.monotonic() >= deadline or layer["preview"] != new:
+            return snap  # Includes a native preview swap or an external selection.
+        if layer["live"] == old:
+            self.return_camera = (old, new, deadline)
+            return snap
+        if layer["live"] != new:
+            return snap
+        # Check again immediately before selecting. AutoLive would switch back on air.
+        current = backend.status()
+        camera = current["layers"][CAMERA_LAYER - 1]
+        if (not current["autolive"] and camera["live"] == camera["preview"] == new
+                and time.monotonic() < deadline):
+            backend.select(CAMERA_LAYER, old)
+            return self.look(backend, snap["catalog"])
+        return snap
+
+    def _do_go(self, backend, expected, queue_previous=True):
+        self.return_camera = None
+        before = self.look(backend)
+        layers = before["layers"]
         if not pending(layers):
             raise UserError("Nothing is waiting to go live")
         if layers_key(layers) != expected:
             raise UserError("The next shot changed, so nothing went live. "
                             "Check the picture and press again.")
+        camera = layers[CAMERA_LAYER - 1]
+        old, new = camera["live"], camera["preview"]
         # One Go may take every layer or only its own, so look before each.
         for i in GO_ORDER:
+            original = layers[i - 1]
+            if original["live"] == original["preview"]:
+                continue
             layer = backend.status()["layers"][i - 1]
-            if layer["live"] != layer["preview"]:
-                self.in_time()
-                backend.go(i)
-        return self.look(backend)
+            # A native swap can leave a different shot waiting after a global Go.
+            if layer["live"] == original["preview"]:
+                continue
+            if layer != original:
+                raise UserError("Wirecast changed during the take. Check Live and Next.")
+            self.in_time()
+            backend.go(i)
+        after = self.look(backend)
+        if queue_previous and old != new and not before["autolive"]:
+            self.return_camera = (old, new, self.deadline)
+        return self.queue_previous(backend, after)
 
 
 # --------------------------------------------------------------------- Web
@@ -456,6 +498,8 @@ class App:
                 look = "open"
             out["shots"].append({"name": s["name"], "group": s.get("camera", "fixed"),
                                  "look": look,
+                                 "feed": next((j for j, p in enumerate(self.plain)
+                                               if p["match"] == s["shot"]), None),
                                  "picture": self.picture(self.still_key(s))})
         out["easy"] = self.easy_state(snap, waiting)
         out["plain"] = [{"label": p["label"], "camera": self.camera_of(p["match"]),
@@ -598,11 +642,14 @@ class App:
         if coming:
             self.on_air[coming] = time.monotonic()
         try:
-            self.wirecast.submit("go", layers_key(snap["layers"]))
+            previous = self.describe(snap, "live")
+            known = previous["feed"] is not None or previous["index"] is not None
+            swap = known and self.config.get("queue_previous_camera", True)
+            self.wirecast.submit("go", layers_key(snap["layers"]), swap)
         finally:
             if coming:
                 self.on_air[coming] = time.monotonic()
-        self.chosen["live"] = self.chosen["next"]
+        self.chosen["live"], self.chosen["next"] = self.chosen["next"], self.chosen["live"]
 
     def preset(self, cid, number):
         """Send a camera to a numbered preset and line it up as the next shot."""

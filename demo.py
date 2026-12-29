@@ -1,4 +1,4 @@
-"""Practice copy of the panel: pretend Wirecast, pretend cameras, drawn pictures.
+"""Practice copy of the panel: pretend Wirecast, pretend cameras, simulated event photography.
 
     python3 demo.py          then open http://localhost:8791 (PIN 0000)
 
@@ -13,6 +13,7 @@ Also: --streaming and --autolive start with those turned on.
 """
 import argparse
 import io
+from functools import lru_cache
 import tempfile
 import threading
 import time
@@ -81,7 +82,7 @@ class DemoHead:
         self.report, self.clock = position, clock
         self.presets = presets or self.PRESETS
         self.lock = threading.Lock()
-        self.at = self.PRESETS[5]
+        self.at = self.presets[5]
         self.speed, self.target, self.then = (0.0, 0.0, 0.0), None, clock()
 
     def _advance(self):
@@ -142,16 +143,48 @@ class DemoHead:
             return b"\x90\x41\xff"
 
 
-# Made-up views. Most shots are saved on both cameras, while Host is only on the left and Guest only on the right.
-VIEWS = {"podium": (-0.6, -0.1, 0.7), "audience": (0.0, -0.5, 0.5),
-         "stage": (-0.2, 0.0, 0.35), "host": (0.0, 0.1, 0.8), "wide": (0.0, 0.0, 0.0),
-         "band": (0.8, -0.1, 0.7), "guest": (-0.7, 0.0, 0.5),
-         "speaker": (0.45, 0.05, 0.8)}
-PRESETS = {side: {n: VIEWS[v] for n, v in enumerate(names, 1)} for side, names in {
-    "left": ["podium", "audience", "stage", "host", "wide", "band", "speaker",
-             "wide", "wide"],
-    "right": ["band", "guest", "speaker", "stage", "wide", "podium", "audience",
-              "wide", "wide"]}.items()}
+# All PTZ positions sample one scene. Framing uses center x, center y and
+# width in the original 1672 x 941 image so presets are easy to tune by eye.
+WIDTH, HEIGHT = 1672, 941
+ZOOM_RANGE = 0.82
+
+
+def frame_at(cx, cy, width):
+    height = width * 9 / 16
+    pan = (2 * cx - WIDTH) / (WIDTH - width)
+    tilt = (HEIGHT - 2 * cy) / (HEIGHT - height)
+    zoom = (1 - width / WIDTH) / ZOOM_RANGE
+    return pan, tilt, zoom
+
+
+WIDE = (0.0, 0.0, 0.0)
+FIXED_VIEWS = [("stage", WIDE), ("stage", frame_at(637, 390, 608)),
+               ("entrance", frame_at(836, 398, 1160))]
+# Alternative cameras use slightly different framing of the same subjects.
+PRESETS = {
+    "left": {
+        1: frame_at(222, 304, 392),    # Podium
+        2: frame_at(322, 704, 638),    # Audience
+        3: frame_at(731, 367, 930),    # Stage
+        4: frame_at(802, 374, 328),    # Host
+        5: frame_at(765, 436, 1510),   # Left
+        6: frame_at(1364, 356, 616),   # Band
+        7: frame_at(1003, 303, 468),   # Speaker
+        8: frame_at(1242, 359, 323),   # Guitar
+        9: frame_at(478, 370, 374),    # Guest
+    },
+    "right": {
+        1: frame_at(1398, 346, 548),   # Band
+        2: frame_at(481, 364, 325),    # Guest
+        3: frame_at(1016, 274, 346),   # Speaker
+        4: frame_at(736, 355, 1050),   # Stage
+        5: frame_at(918, 436, 1500),   # Right
+        6: frame_at(232, 318, 462),    # Podium
+        7: frame_at(1352, 697, 634),   # Audience
+        8: frame_at(1490, 361, 362),   # Keys and bass
+        9: frame_at(799, 404, 448),    # Host
+    },
+}
 EASY = [("Entrance", "Camera 3"), ("Band", 6, 1), ("Podium", 1, 6), ("Guest", 0, 2),
         ("Host", 4, 0), ("Speaker", 7, 3), ("Desk", "Camera 2"), ("Stage", 3, 4),
         ("Audience", 2, 7), ("Wide", 5, 5)]
@@ -180,59 +213,57 @@ class DemoCamera(server.Camera):
                 raise OSError("camera rejected the command")
 
 
-def draw(label, pose, color):
-    """A simple drawn room, seen from wherever this camera is pointing."""
-    from PIL import Image, ImageDraw
+@lru_cache(maxsize=2)
+def scene(name):
+    from PIL import Image
+    with Image.open(Path(__file__).with_name("demo_assets") / f"{name}.png") as image:
+        return image.convert("RGB")
+
+
+def draw(name, pose):
+    """Render a camera view. Manual moves and preset recalls share this path."""
+    from PIL import Image
     pan, tilt, zoom = pose
-    room = Image.new("RGB", (960, 540), "#8b7761")
-    d = ImageDraw.Draw(room)
-    d.rectangle((0, 330, 960, 540), fill="#5b4636")
-    for x in (90, 440, 800):
-        d.rectangle((x, 90, x + 75, 235), fill="#a9c4cf")
-    d.rectangle((225, 318, 735, 362), fill="#a08a70")
-    d.rectangle((405, 256, 555, 318), fill="#efe9dc")
-    for x, y, robe in ((290, 240, "#39465c"), (480, 215, "#f4f1ea"),
-                       (665, 240, "#f4f1ea"), (780, 290, "#6b2f3a")):
-        d.ellipse((x - 12, y - 12, x + 12, y + 12), fill="#c99b7a")
-        d.polygon([(x - 13, y + 14), (x + 13, y + 14), (x + 20, y + 78),
-                   (x - 20, y + 78)], fill=robe)
-    for y in (420, 485):
-        d.rectangle((0, y, 380, y + 32), fill="#3d2c21")
-        d.rectangle((580, y, 960, y + 32), fill="#3d2c21")
-    w = 960 * (1 - 0.72 * zoom)
-    h = w * 9 / 16
-    x = (960 - w) * (pan + 1) / 2
-    y = (540 - h) * (1 - tilt) / 2
-    view = room.resize((640, 360), box=(x, y, x + w, y + h))
-    d = ImageDraw.Draw(view)
-    d.rectangle((0, 328, 640, 360), fill=color)
-    d.text((12, 337), f"DEMO  {label}", fill="white")
+    room = scene(name)
+    width = room.width * (1 - ZOOM_RANGE * zoom)
+    height = width * 9 / 16
+    x = (room.width - width) * (1 + pan) / 2
+    y = (room.height - height) * (1 - tilt) / 2
+    box = (x, y, min(room.width, x + width), min(room.height, y + height))
+    view = room.resize((640, 360), Image.Resampling.LANCZOS, box)
     out = io.BytesIO()
-    view.save(out, "JPEG", quality=75)
+    view.save(out, "JPEG", quality=90)
     return out.getvalue()
 
 
 class DemoPreviews(Previews):
-    """Draws pictures in this process. Without Pillow there are none."""
+    """Keep publishing fresh frames, reusing JPEGs while cameras are still."""
 
-    def __init__(self, sources):
-        super().__init__([s[0] for s in sources], [])
-        self.sources = sources  # (label, function giving the pose, color)
+    def __init__(self, heads):
+        super().__init__(FIXED + ["Left Camera", "Right Camera"], [])
+        self.sources = [(name, lambda p=pose: p) for name, pose in FIXED_VIEWS]
+        self.sources.extend(("stage", heads[side].position) for side in ("left", "right"))
 
     def run(self):
         sequence = 0
+        last = {}
         while True:
             if time.monotonic() - self.last_seen < self.idle:
-                for i, (label, pose, color) in enumerate(self.sources):
+                for i, (name, position) in enumerate(self.sources):
+                    pose = position()
+                    if last.get(i) != pose:
+                        picture = draw(name, pose)
+                        last[i] = pose
+                    else:
+                        picture = self.frames[i][1]
                     sequence += 1
-                    picture = draw(label, pose(), color)
                     self.frames[i] = (sequence, picture, time.monotonic())
             time.sleep(0.5)
 
 
 def build(options, stills=None):
     config = {**server.DEFAULTS, "pin": PIN, "port": PORT, "host": "127.0.0.1",
-              "easy_shots": EASY}
+              "easy_shots": EASY, "branding": {"name": "CuePanel Demo"}}
     cameras = server.make_cameras(
         config, lambda c, **kw: DemoCamera(c, options.position, **kw), path=None)
     heads = {c.cfg["id"]: c.head for c in cameras}
@@ -240,11 +271,7 @@ def build(options, stills=None):
         lambda: DemoWirecast(options.go_takes, options.streaming, options.autolive))
     try:
         import PIL  # noqa: F401
-        still = [(0.0, 0.0, 0.0), (0.0, 0.1, 0.8), (0.0, -0.5, 0.5)]
-        previews = DemoPreviews(
-            [(name, lambda p=pose: p, "#4a4a52") for name, pose in zip(FIXED, still)]
-            + [("Left Camera", heads["left"].position, "#365a86"),
-               ("Right Camera", heads["right"].position, "#7a4b1f")])
+        previews = DemoPreviews(heads)
     except ImportError:
         print("Pillow is not installed, so there will be no pictures.")
         previews = None

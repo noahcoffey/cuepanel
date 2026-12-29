@@ -61,6 +61,28 @@ class HeadTest(unittest.TestCase):
         self.assertTrue(server.near(cam._read_position(), before))
 
 
+class PhotoTest(unittest.TestCase):
+    def test_views_are_distinct_and_repeatable(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Photo previews need Pillow")
+        import io
+        views = demo.FIXED_VIEWS + [
+            ("stage", pose) for presets in demo.PRESETS.values() for pose in presets.values()]
+        frames = set()
+        for name, pose in views:
+            for value, (low, high) in zip(pose, demo.DemoHead.LIMITS):
+                self.assertTrue(low <= value <= high)
+            jpeg = demo.draw(name, pose)
+            with Image.open(io.BytesIO(jpeg)) as image:
+                self.assertEqual(image.size, (640, 360))
+                image.verify()
+            self.assertEqual(jpeg, demo.draw(name, pose))
+            frames.add(jpeg)
+        self.assertEqual(len(frames), len(views))
+
+
 class WirecastTest(unittest.TestCase):
     def changed(self, go_takes):
         w = demo.DemoWirecast(go_takes)

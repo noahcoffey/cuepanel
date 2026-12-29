@@ -17,8 +17,7 @@ body { margin:0; background:var(--bg); color:#fff; font:500 16px/1.35 "Segoe UI"
    what is left. Page scrolling returns only when buttons would get too small. */
 #panel { height:100vh; height:100dvh; display:flex; flex-direction:column; padding:12px 20px 14px; }
 #panel > * { flex:none; }
-#panel > #cols { flex:1 0 0; min-height:min-content; display:grid; gap:14px; grid-template:minmax(min-content,1fr) / minmax(0,1fr); }
-#main { display:flex; flex-direction:column; min-width:0; container-type:inline-size; }
+#panel > #main { flex:1 0 0; min-height:min-content; display:flex; flex-direction:column; min-width:0; container-type:inline-size; }
 h1 { font-size:20px; line-height:1.15; margin:0; font-weight:600; }
 .switch { display:flex; margin:0 auto 0 8px; padding:3px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
 .switch button { min-height:40px; padding:4px 18px; border:0; background:transparent; color:var(--dim); }
@@ -61,8 +60,8 @@ button:disabled { cursor:default; background:#172030; border-color:#2f3c50; colo
 #go small { display:block; margin-top:10px; font-size:16px; line-height:1.3; font-weight:500; }
 #msg { flex:none; min-height:24px; margin:4px 0; color:#ffb3b9; font-weight:600; }
 
-#stage { flex:6 0 0; min-height:min-content; position:relative; display:flex; flex-direction:column; gap:10px; }
-.groups { flex:1 0 0; min-height:min-content; display:grid; grid-template-columns:3fr 2fr 1.25fr; gap:14px; }
+#stage { min-width:0; min-height:min-content; position:relative; display:flex; flex-direction:column; gap:10px; }
+.groups { flex:1 0 0; min-height:min-content; display:grid; grid-template-columns:3fr 2fr; gap:14px; }
 .group { display:flex; flex-direction:column; gap:8px; padding:10px 12px 12px; border-radius:10px; background:var(--card); border:2px solid #33425a; min-width:0; }
 .group.live { border-color:var(--live-edge); }
 .group p { margin:2px 0 0; min-height:20px; font-size:15px; color:var(--dim); }
@@ -71,25 +70,16 @@ button:disabled { cursor:default; background:#172030; border-color:#2f3c50; colo
 .key { display:flex; align-items:stretch; padding:0; min-height:0; overflow:hidden; border-width:3px; text-align:left; }
 .key img { object-fit:contain; flex:1 1 0; width:100%; min-height:0; background:#080c15; }
 .key:has(img:not([hidden])) { flex-direction:column; }
-#group-fixed .key { flex-direction:row; }
-#group-fixed .key img { flex:none; width:40%; height:100%; }
-#group-fixed .key b { font-size:17px; }
 .key > span { flex:1; min-width:0; align-self:center; padding:2px 8px; text-align:center; }
-.group:not(#group-fixed) img:not([hidden]) + span { flex:none; }
-.key img:not([hidden]) + span { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 8px; width:100%; min-height:40px; }
+.key img:not([hidden]) + span { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 8px; width:100%; min-height:40px; }
 .key b { display:block; font-size:19px; font-weight:600; line-height:1.2; overflow-wrap:normal; }
 .key small { font-size:14px; font-weight:700; }
 .key small:empty { display:none; }
-/* Two short rows have no room for pictures */
+/* Use the same stacked thumbnail and caption in every camera group. */
 @container keys (max-height:190px) {
-  .group:not(#group-fixed) .key img { display:none; }
-  .group:not(#group-fixed) .key img:not([hidden]) + span { flex:1; justify-content:center; }
+  .key img { display:none; }
+  .key img:not([hidden]) + span { flex:1; justify-content:center; }
 }
-@container keys (max-width:180px) {
-  #group-fixed .key img { display:none; }
-  #group-fixed .key img:not([hidden]) + span { flex:1; justify-content:center; }
-}
-@container keys (max-width:130px) { #group-fixed .key b { font-size:15px; } #group-fixed .key > span { padding:2px 3px; } }
 .is-next, .is-next:disabled { background:var(--next); border-color:var(--next-edge); color:#fff; }
 .is-live, .is-live:disabled { background:var(--live); border-color:var(--live-edge); color:#fff; }
 
@@ -103,22 +93,29 @@ summary span { font-weight:500; color:var(--dim); }
 .row button { min-width:48px; }
 .err { color:#ffb3b9; }
 
-/* Full view: every camera down the right side */
-#cols { --side:clamp(200px,15vw,300px); }
-body:not(.simple) #panel > #cols { grid-template-columns:minmax(0,1fr) var(--side); }
+/* The monitor row spans the panel. Camera controls share the lower row. */
+#cols { flex:6 0 0; min-height:min-content; display:grid; gap:14px;
+  grid-template-columns:minmax(0,1fr) clamp(228px,21vw,340px); }
 #cams { display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px; border-radius:10px; background:var(--card); border:2px solid #33425a; }
-.cam { flex:1 0 0; min-height:70px; max-height:calc(var(--side) * .5625 + 40px); min-width:0; display:flex; flex-direction:column; overflow:hidden; border:3px solid #33425a; border-radius:8px; background:#33425a; }
+.cam { flex:1 0 0; min-height:56px; min-width:0; padding:0; display:flex; overflow:hidden;
+  border:3px solid #33425a; border-radius:8px; background:#33425a; text-align:left; }
+button.cam:hover:enabled { border-color:var(--dim); }
 .cam.is-live { background:var(--live); border-color:var(--live-edge); }
 .cam.is-next { background:var(--next); border-color:var(--next-edge); }
 .view { position:relative; display:grid; place-items:center; aspect-ratio:16/9; background:#080c15; color:var(--dim); font-size:15px; }
 .view:has(img:not([hidden])) > span { display:none; }
-.cam .view { flex:1 1 0; min-height:0; overflow:hidden; aspect-ratio:auto; }
+.cam .view { flex:0 0 47%; min-width:0; min-height:0; overflow:hidden; aspect-ratio:auto; }
 .cam small { position:absolute; top:4px; right:4px; padding:1px 8px; border-radius:4px; background:#33425a; color:#fff; font-size:14px; font-weight:700; }
 .cam small:empty { display:none; }
 .cam.is-live small { background:var(--live); }
 .cam.is-next small { background:var(--next); }
-.name-row { display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:32px; padding:2px 4px 2px 8px; font-size:15px; font-weight:600; line-height:1.2; }
+.name-row { flex:1; min-width:0; overflow-wrap:anywhere; display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:32px; padding:2px 4px 2px 8px; font-size:15px; font-weight:600; line-height:1.2; }
 .cam button { flex:none; min-height:40px; padding:2px 10px; }
+@media (min-width:861px) {
+  .name-row { flex-direction:column; justify-content:center; align-items:stretch; gap:3px; }
+  .cam button { min-height:30px; padding:2px 4px; }
+  .cam .view > span { font-size:12px; text-align:center; }
+}
 #control { width:900px; max-width:calc(100vw - 24px); }
 #control > .row { justify-content:space-between; margin-bottom:14px; }
 #control > .cols { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
@@ -198,19 +195,19 @@ progress { display:block; width:100%; height:12px; accent-color:#fff; }
   .group > div:first-child { display:flex; align-items:baseline; gap:12px; }
   .keys { grid-template-columns:repeat(var(--count),minmax(0,1fr)); min-height:50px; }
   .key b { font-size:16px; }
-  body:not(.simple) #panel > #cols { grid-template:minmax(min-content,1fr) auto / minmax(0,1fr); gap:10px; }
+  #cols { grid-template-columns:minmax(0,1fr); gap:10px; }
   #control > .cols { grid-template-columns:minmax(0,1fr); }
   #control .view { aspect-ratio:auto; height:clamp(120px, calc(100vh - 520px), 50vw); }
   #cams { flex-flow:row wrap; }
   #cams h2 { display:none; }
-  .cam { flex:1 0 110px; height:116px; max-height:none; }
-  .name-row { font-size:14px; padding-left:6px; }
+  .cam { flex-direction:column; flex:1 0 110px; height:116px; max-height:none; }
+  .cam .view { flex:1 1 0; }
+  .name-row { flex:none; font-size:14px; padding-left:6px; }
   .cam button { padding:2px 6px; }
 }
 @media (max-width:760px) { .name-row { font-size:13px; padding-left:4px; gap:2px; } .cam button { font-size:13px; padding:2px 4px; } }
 @media (max-width:600px) {
   #panel { padding-left:10px; padding-right:10px; }
-  #group-fixed .key img { display:none; }
   header { gap:6px 8px; }
   .brand small { display:none; }
   .brand img { width:32px; height:32px; }
@@ -256,7 +253,7 @@ progress { display:block; width:100%; height:12px; accent-color:#fff; }
   <div id="notes" role="status"></div>
   <section id="run" hidden><div class="row"><h2 style="margin-right:auto">Taking preset pictures. Everything else is paused.</h2>
     <button id="cancel">Cancel</button></div><div id="bars" class="full"></div></section>
-  <div id="cols"><div id="main">
+  <div id="main">
   <div class="top">
     <div class="monitor next" id="nextBox"><div class="screen"><span>Pick a shot below</span><img alt="" hidden></div>
       <div class="caption"><span>Next</span><strong id="nextName"></strong><span id="nextCam"></span></div></div>
@@ -267,12 +264,14 @@ progress { display:block; width:100%; height:12px; accent-color:#fff; }
   </div>
   <div id="msg" role="alert"></div>
   <section class="easy" id="easyBox"><h2>Pick the next shot, check its picture, then press Go live</h2><div id="easy"></div></section>
-  <div class="full" id="stage">
+  <div class="full" id="cols">
+  <div id="stage">
   <div class="groups" id="groups"></div>
   <details class="fold" id="more"><summary>Plain cameras and numbered presets <span>(when no named shot fits)</span></summary>
     <div id="extra"></div></details></div>
+  <aside id="cams" aria-label="Cameras"></aside>
   </div>
-  <aside id="cams" class="full" aria-label="Cameras"></aside></div>
+  </div>
 </div>
 <dialog class="report" id="checksDialog" aria-labelledby="checksTitle">
   <form method="dialog" class="row"><h2 id="checksTitle">Pre-service checks</h2><button autofocus>Close</button></form>
@@ -373,16 +372,28 @@ function paint(button, look) {
   button.disabled = look === 'locked' || look === 'missing' || look === 'off';
 }
 
-// Every camera, then any moving one that is missing from the plain list.
+// Keep the named shot action (including its layer choices) on fixed feeds.
 function cameraList(st) {
-  return [...st.plain.map((p, i) => ({ name: p.label, look: p.look, camera: p.camera, feed: i })),
-    ...st.cameras.filter(c => !st.plain.some(p => p.camera === c.id)).map(c => ({ name: c.name, camera: c.id }))];
+  const fixed = st.shots.flatMap((s, index) =>
+    s.group === 'fixed' ? [{ name:s.name, look:s.look, feed:s.feed, index }] : []);
+  const cards = st.plain.flatMap((p, feed) => {
+    const shots = fixed.filter(s => s.feed === feed);
+    if (shots.length && !p.camera) return shots;
+    return [{ name:p.label, look:p.look, camera:p.camera, feed }, ...shots];
+  });
+  return [...cards, ...fixed.filter(s => s.feed == null),
+    ...st.cameras.filter(c => !st.plain.some(p => p.camera === c.id)).map(c => ({ name:c.name, camera:c.id }))];
 }
 
 function build(st) {
   $('control').close();
   $('cams').replaceChildren(el('h2', '', 'Cameras'), ...cameraList(st).map((c, i) => {
-    const card = el('div', 'cam'), view = el('div', 'view'), img = el('img'), text = el('div', 'name-row');
+    const selectable = !c.camera;
+    const card = el(selectable ? 'button' : 'div', 'cam'), view = el('span', 'view'), img = el('img'), text = el('span', 'name-row');
+    if (selectable) {
+      card.setAttribute('aria-label', 'Select ' + c.name);
+      card.onclick = () => c.index != null ? run('/api/shot', { index:c.index }) : run('/api/plain', { index:c.feed });
+    }
     card.id = 'cam-' + i; img.alt = ''; img.hidden = true;
     view.append(el('span', '', 'No picture'), img, el('small'));
     text.append(el('span', '', c.name)); card.append(view, text);
@@ -393,11 +404,10 @@ function build(st) {
     }
     return card;
   }));
-  const groups = [...st.cameras.map(c => [c.id, c.name]), ['fixed', 'Fixed cameras']];
-  $('groups').replaceChildren(...groups.map(([id, name]) => {
+  $('groups').replaceChildren(...st.cameras.map(({id, name}) => {
     const g = el('section', 'group'), keys = el('div', 'keys');
     const mine = st.shots.map((s, i) => [s, i]).filter(([s]) => s.group === id);
-    const cols = id === 'fixed' ? 1 : Math.max(1, Math.ceil(mine.length / 2));
+    const cols = Math.max(1, Math.ceil(mine.length / 2));
     for (const [name, n] of [['cols', cols], ['rows', Math.ceil(mine.length / cols)],
       ['count', Math.max(1, mine.length)], ['rows3', Math.ceil(mine.length / 3)]]) keys.style.setProperty('--' + name, n);
     for (const [s, i] of mine) {
@@ -408,7 +418,7 @@ function build(st) {
       keys.append(b);
     }
     g.id = 'group-' + id;
-    const head = el('div'); head.append(el('h2', '', name), el('p', '', id === 'fixed' ? 'These never move.' : ''));
+    const head = el('div'); head.append(el('h2', '', name), el('p'));
     g.append(head, keys);
     return g;
   }));
@@ -528,7 +538,7 @@ function monitor(img, url, idle = '') {
 
 function render(st) {
   reports(st);
-  const shape = JSON.stringify([st.easy.shots.map(s => s.name), st.shots.map(s => [s.name, s.group]), st.plain.map(p => [p.label, p.camera]), st.cameras.map(c => c.id)]);
+  const shape = JSON.stringify([st.easy.shots.map(s => s.name), st.shots.map(s => [s.name, s.group, s.feed]), st.plain.map(p => [p.label, p.camera]), st.cameras.map(c => c.id)]);
   if (shape !== built) { release(); built = shape; build(st); }
   last = st; key = st.key;
   const busy = st.pictures.running;
@@ -557,6 +567,7 @@ function render(st) {
     : st.also.length && !simple ? 'Also: ' + st.also.join(', ') : 'Ready');
 
   st.shots.forEach((s, i) => {
+    if (s.group === 'fixed') return;
     const b = $('shot-' + i); paint(b, busy ? 'off' : s.look);
     b.querySelector('small').textContent = LOOKS[s.look] || '';
     setImage(b.querySelector('img'), s.picture ? '/api/still/' + s.picture : '');
@@ -598,6 +609,7 @@ function render(st) {
     card.querySelector('small').textContent = live ? 'Live' : c.look === 'next' || c.look === 'missing' ? LOOKS[c.look] : '';
     monitor(card.querySelector('img'), feed(c));
     if (button) button.disabled = busy || !st.ok;
+    else card.disabled = busy || !st.ok || ['missing', 'off', 'locked'].includes(c.look);
   });
   monitor($('control').querySelector('img'), feed(cameraList(st).find(c => c.camera && c.camera === controlled)));
   if (busy || !st.ok) $('control').close();

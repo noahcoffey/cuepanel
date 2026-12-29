@@ -25,6 +25,7 @@ Open [localhost:8791/#simple](http://localhost:8791/#simple) and enter the **dem
 2. When the framing looks right, press **Go live**. The picture moves to **Live**.
 3. Choose **Podium**. The demo has a second angle available, so the audience can stay on Band while the next shot lines up.
 4. Switch to **Full** to see which camera the panel picked and which presets are locked.
+5. Select **Take preset pictures** to populate the shot buttons. The demo uses two bundled AI-generated images of a fictional event. Both moving cameras pan and zoom over the same stage, so each preset returns to the same framing. The entrance camera faces the audience. The demo saves pictures in a temporary directory for this session.
 
 **Go live** takes the prepared shot to program. Streaming and recording are controlled separately in Wirecast.
 
@@ -35,6 +36,8 @@ Open [localhost:8791/#simple](http://localhost:8791/#simple) and enter the **dem
 | Choose by shot name and reference picture. | See presets grouped by camera and monitor individual feeds. |
 | Let the panel choose between configured angles. | Select a camera as framed, recall numbered presets, or hold an arrow to adjust framing. |
 | Check Next and Live side by side. | Inspect other pending layers and recent operator activity. |
+
+After **Go live** switches cameras, the previous camera appears in **Next**. Press **Go live** again to cut back, or pick another shot. This uses the camera’s current framing and leaves the other layers alone. The panel skips the automatic return under AutoLive or if a different preview was selected during the transition.
 
 Both views share one Wirecast preview. The panel checks for changes to the layer selections and tracked camera movement when you press **Go live**. If it refuses a take, check **Next** again.
 
@@ -65,6 +68,7 @@ Open `config.json` and note the generated six-digit PIN. **Replace the example n
 | `easy_shots` | Each Simple view button and the angles that can supply it. |
 | `scene` and `clear_layer` | The logo, audio, background and optional overlay clearing shots in your document. |
 | `preview_ips` and `previews` | NDI discovery addresses. Set `previews` to `false` to run without pictures. |
+| `queue_previous_camera` | Defaults to `true`. Set to `false` to leave the preview as Wirecast sets it after a take. |
 | `preset_seconds` | Allow enough time for the longest move when the camera cannot reliably report its progress. |
 
 For example, this **one entry** in `easy_shots` gives the operator two ways to frame a podium.

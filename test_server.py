@@ -297,7 +297,61 @@ class PanelTest(Panel):
         self.assertEqual(sorted(state["also"]), ["Back", "Logo", "Mic"])
         self.assertEqual(self.go()[0], 200)
         self.assertEqual(self.wc.live, [12, 22, 32, 42, 52])
-        self.assertEqual(self.go()[0], 409)                      # nothing waiting
+        self.assertEqual(self.wc.preview, [12, 22, 31, 42, 52])
+        self.assertEqual(self.ready()["next"]["name"], "Wide")
+        self.assertEqual(self.go()[0], 200)
+        self.assertEqual((self.wc.live[2], self.wc.preview[2]), (31, 32))
+
+    def test_native_global_swap_is_not_taken_twice(self):
+        self.login()
+        self.wc.live[4] = self.wc.preview[4] = 51
+
+        def swap(layer):
+            self.wc.log.append(("go", layer))
+            self.wc.live, self.wc.preview = self.wc.preview, self.wc.live
+
+        self.wc.go = swap
+        self.put_live(TABLE)
+        self.assertEqual((self.wc.live[2], self.wc.preview[2]), (32, 31))
+        self.assertEqual([x for x in self.wc.log if x[0] == "go"], [("go", 5)])
+
+    def test_return_can_be_disabled(self):
+        self.login()
+        self.app.config = dict(self.app.config, queue_previous_camera=False)
+        self.put_live(TABLE)
+        self.assertEqual(self.wc.live, self.wc.preview)
+        self.assertEqual(self.go()[0], 409)
+
+    def test_autolive_never_auto_selects_previous(self):
+        self.login()
+        self.tap(TABLE)
+        self.wc.autolive = True
+        self.assertEqual(self.go()[0], 200)
+        self.assertEqual(self.wc.live, self.wc.preview)
+
+    def test_return_waits_for_fade(self):
+        self.login()
+        self.wc.go = lambda layer: None
+        self.put_live(TABLE)
+        self.assertEqual(self.wc.preview[2], 32)
+        self.wc.live[2] = 32
+        self.until(lambda s: s["next"] and s["next"]["name"] == "Wide")
+
+    def test_return_keeps_external_preview(self):
+        self.login()
+        def take(layer):
+            self.wc.live[2], self.wc.preview[2] = 32, 33
+        self.wc.go = take
+        self.put_live(TABLE)
+        self.assertEqual(self.wc.preview[2], 33)
+
+    def test_return_does_not_recall_a_preset(self):
+        self.login()
+        self.put_live(ONE)
+        self.put_live(TABLE)
+        self.assertEqual(self.ready()["next"]["name"], "One")
+        self.assertEqual(self.go()[0], 200)
+        self.assertEqual(len(self.cam.recalled), 1)
 
     def test_go_that_takes_every_layer_is_pressed_once(self):
         self.login()
@@ -496,7 +550,7 @@ class ProtectionTest(Panel):
         self.assertIn("is live", reply["error"])
         self.assertEqual(self.call("/api/ptz/preset", {"camera": "c", "number": 5})[0], 409)
         self.assertEqual(len(self.cam.recalled), before)
-        self.assertEqual(self.wc.preview[2], 33)
+        self.assertEqual(self.wc.preview[2], 31)  # previous camera stays queued
 
     def test_numbered_preset_moves_and_lines_up_the_camera(self):
         self.login()
@@ -648,7 +702,7 @@ class SimpleViewTest(Panel):
     def test_uses_the_camera_that_is_not_live(self):
         self.easy_live(self.SOLO)                       # camera c is live
         used = list(self.cam.recalled)
-        self.until(lambda s: self.easy(s) == ["open", "live", "open", "open"])
+        self.until(lambda s: self.easy(s) == ["open", "live", "open", "next"])
         self.assertEqual(self.pick(self.READER)[0], 200)
         self.assertEqual(self.second_recalls, [6])
         self.assertEqual(self.cam.recalled, used)       # the live one never moved
@@ -665,7 +719,7 @@ class SimpleViewTest(Panel):
 
     def test_disabled_when_only_the_live_camera_has_it(self):
         self.easy_live(self.READER)
-        self.until(lambda s: self.easy(s) == ["live", "locked", "open", "open"])
+        self.until(lambda s: self.easy(s) == ["live", "locked", "open", "next"])
         used = list(self.cam.recalled)
         code, reply = self.pick(self.SOLO)
         self.assertEqual(code, 409)
