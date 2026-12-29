@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}} · {{subtitle}}</title>
+<link rel="icon" href="/logo">
+<style>
+:root { color-scheme: dark; --bg:#111729; --card:#1d2939; --btn:#33425a; --line:#5b6b84; --dim:#cbd5e1;
+  --brand:{{accent}};
+  --live:#c4202f; --live-edge:#ff6b76; --next:#17663a; --next-edge:#4fd08a; --go:#187a42; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:#fff; font:500 16px/1.35 "Segoe UI",system-ui,sans-serif; }
+/* The panel is exactly as tall as the window. Header and notes take what they need;
+   monitors, shots and cameras share the rest. Pictures never set a height, they fill
+   what is left. Page scrolling returns only when buttons would get too small. */
+#panel { height:100vh; height:100dvh; display:flex; flex-direction:column; padding:12px 20px 14px; }
+#panel > * { flex:none; }
+#panel > #cols { flex:1 0 0; min-height:min-content; display:grid; gap:14px; grid-template:minmax(min-content,1fr) / minmax(0,1fr); }
+#main { display:flex; flex-direction:column; min-width:0; container-type:inline-size; }
+h1 { font-size:20px; line-height:1.15; margin:0; font-weight:600; }
+.switch { display:flex; margin:0 auto 0 8px; padding:3px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
+.switch button { min-height:40px; padding:4px 18px; border:0; background:transparent; color:var(--dim); }
+.switch button[aria-pressed=true] { background:var(--brand); color:#fff; font-weight:700; }
+.brand { display:flex; align-items:center; gap:10px; }
+.brand img { width:40px; height:40px; }
+.brand small { display:block; font-size:14px; font-weight:500; color:var(--dim); }
+#login { text-align:center; }
+#login > img { width:84px; height:84px; }
+#login label { text-align:left; }
+#login button { background:var(--brand); border-color:var(--brand); }
+h2 { font-size:18px; margin:0; font-weight:600; }
+header, .row { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:center; }
+header, #notes:not(:empty), #run { margin-bottom:12px; }
+.pill { padding:8px 14px; border-radius:6px; border:1px solid var(--line); }
+.pill.on { background:var(--live); border-color:var(--live); font-weight:600; }
+#notes div { padding:10px 14px; border-radius:6px; background:#e8b63a; color:#1b1400; font-weight:600; }
+#notes div + div { margin-top:8px; }
+.dim, .fold p { color:var(--dim); font-size:15px; }
+button { font:inherit; color:#fff; background:var(--btn); border:2px solid #566782; border-radius:6px; min-height:48px;
+  padding:6px 14px; cursor:pointer; touch-action:manipulation; overflow-wrap:anywhere; }
+button:hover:enabled { filter:brightness(1.15); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid #6fb1ff; outline-offset:2px; }
+button:disabled { cursor:default; background:#172030; border-color:#2f3c50; color:#a9b4c4; }
+
+.top { flex:5 0 0; min-height:min-content; display:grid; grid-template:minmax(min-content,1fr) / minmax(0,1fr) 210px minmax(0,1fr); gap:14px;
+  max-height:max(230px, calc((100cqw - 238px) * .28 + 64px)); }
+.monitor { display:flex; flex-direction:column; border:5px solid #33425a; border-radius:6px; overflow:hidden; background:#33425a; min-width:0; }
+.monitor.next.set { border-color:var(--next); background:var(--next); }
+.monitor.live.set { border-color:var(--live); background:var(--live); }
+.screen { flex:1 1 0; min-height:80px; display:grid; place-items:center; position:relative; background:#080c15; color:var(--dim); }
+.screen img, .view img, .shot img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.caption { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; padding:8px 12px 5px; min-height:52px; }
+.caption strong { font-size:26px; line-height:1.15; }
+.caption span:last-child { margin-left:auto; }
+#go { font-size:34px; line-height:1.1; font-weight:700; border:0; background:var(--go); }
+#go svg { display:block; width:min(120px,70%); margin:12px auto 0; }
+#go:disabled svg { opacity:.35; }
+#go:disabled { background:#26344a; color:#d5dce6; }
+#go small { display:block; margin-top:10px; font-size:16px; line-height:1.3; font-weight:500; }
+#msg { flex:none; min-height:24px; margin:4px 0; color:#ffb3b9; font-weight:600; }
+
+#stage { flex:6 0 0; min-height:min-content; position:relative; display:flex; flex-direction:column; gap:10px; }
+.groups { flex:1 0 0; min-height:min-content; display:grid; grid-template-columns:3fr 2fr 1.25fr; gap:14px; }
+.group { display:flex; flex-direction:column; gap:8px; padding:10px 12px 12px; border-radius:10px; background:var(--card); border:2px solid #33425a; min-width:0; }
+.group.live { border-color:var(--live-edge); }
+.group p { margin:2px 0 0; min-height:20px; font-size:15px; color:var(--dim); }
+.group p:not(.err) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.keys { flex:1 0 0; min-height:calc(var(--rows) * 58px - 8px); container:keys / size; display:grid; gap:8px; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-auto-rows:minmax(50px,1fr); }
+.key { display:flex; align-items:stretch; padding:0; min-height:0; overflow:hidden; border-width:3px; text-align:left; }
+.key img { object-fit:contain; flex:1 1 0; width:100%; min-height:0; background:#080c15; }
+.key:has(img:not([hidden])) { flex-direction:column; }
+#group-fixed .key { flex-direction:row; }
+#group-fixed .key img { flex:none; width:40%; height:100%; }
+#group-fixed .key b { font-size:17px; }
+.key > span { flex:1; min-width:0; align-self:center; padding:2px 8px; text-align:center; }
+.group:not(#group-fixed) img:not([hidden]) + span { flex:none; }
+.key img:not([hidden]) + span { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 8px; width:100%; min-height:40px; }
+.key b { display:block; font-size:19px; font-weight:600; line-height:1.2; overflow-wrap:normal; }
+.key small { font-size:14px; font-weight:700; }
+.key small:empty { display:none; }
+/* Two short rows have no room for pictures */
+@container keys (max-height:190px) {
+  .group:not(#group-fixed) .key img { display:none; }
+  .group:not(#group-fixed) .key img:not([hidden]) + span { flex:1; justify-content:center; }
+}
+@container keys (max-width:180px) {
+  #group-fixed .key img { display:none; }
+  #group-fixed .key img:not([hidden]) + span { flex:1; justify-content:center; }
+}
+@container keys (max-width:130px) { #group-fixed .key b { font-size:15px; } #group-fixed .key > span { padding:2px 3px; } }
+.is-next, .is-next:disabled { background:var(--next); border-color:var(--next-edge); color:#fff; }
+.is-live, .is-live:disabled { background:var(--live); border-color:var(--live-edge); color:#fff; }
+
+.fold { border:1px solid var(--line); border-radius:8px; padding:0 16px; }
+summary { padding:12px 0; cursor:pointer; font-weight:600; }
+summary span { font-weight:500; color:var(--dim); }
+/* Opens upward over the shots, so nothing else moves */
+#extra { position:absolute; z-index:2; left:0; right:0; bottom:58px; max-height:calc(100% - 58px); overflow:auto; padding:14px 16px;
+  background:var(--card); border:2px solid var(--line); border-radius:10px; box-shadow:0 -6px 30px #000a; }
+.row > .name { width:210px; }
+.row button { min-width:48px; }
+.err { color:#ffb3b9; }
+
+/* Full view: every camera down the right side */
+#cols { --side:clamp(200px,15vw,300px); }
+body:not(.simple) #panel > #cols { grid-template-columns:minmax(0,1fr) var(--side); }
+#cams { display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px; border-radius:10px; background:var(--card); border:2px solid #33425a; }
+.cam { flex:1 0 0; min-height:70px; max-height:calc(var(--side) * .5625 + 40px); min-width:0; display:flex; flex-direction:column; overflow:hidden; border:3px solid #33425a; border-radius:8px; background:#33425a; }
+.cam.is-live { background:var(--live); border-color:var(--live-edge); }
+.cam.is-next { background:var(--next); border-color:var(--next-edge); }
+.view { position:relative; display:grid; place-items:center; aspect-ratio:16/9; background:#080c15; color:var(--dim); font-size:15px; }
+.view:has(img:not([hidden])) > span { display:none; }
+.cam .view { flex:1 1 0; min-height:0; overflow:hidden; aspect-ratio:auto; }
+.cam small { position:absolute; top:4px; right:4px; padding:1px 8px; border-radius:4px; background:#33425a; color:#fff; font-size:14px; font-weight:700; }
+.cam small:empty { display:none; }
+.cam.is-live small { background:var(--live); }
+.cam.is-next small { background:var(--next); }
+.name-row { display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:32px; padding:2px 4px 2px 8px; font-size:15px; font-weight:600; line-height:1.2; }
+.cam button { flex:none; min-height:40px; padding:2px 10px; }
+#control { width:900px; max-width:calc(100vw - 24px); }
+#control > .row { justify-content:space-between; margin-bottom:14px; }
+#control > .cols { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+#pads > div { padding:12px 14px; border:3px solid #33425a; border-radius:10px; }
+#pads > div.live { border-color:var(--live-edge); background:#43131c; }
+/* Always there, so the arrows do not shift under the mouse when it changes. */
+.care { margin:8px 0 0; padding:8px 10px; min-height:62px; border-radius:6px; }
+.live > .care { background:var(--live); color:#fff; font-weight:700; }
+#ask { max-width:480px; }
+dialog { padding:24px; border:2px solid var(--line); border-radius:12px; background:var(--card); color:#fff; }
+dialog::backdrop { background:rgba(4,8,18,.75); }
+dialog h2 { font-size:22px; }
+#ask p { margin:12px 0 22px; font-size:18px; }
+#ask .row { justify-content:flex-end; }
+#askYes { background:var(--brand); border-color:var(--brand); }
+.ptz { display:flex; gap:16px; margin-top:8px; }
+.pad { display:grid; grid-template-columns:repeat(3,58px); gap:6px; }
+.zoom { display:grid; gap:6px; width:96px; }
+.pad button, .zoom button { touch-action:none; user-select:none; -webkit-user-select:none; min-height:58px; padding:0; }
+.held { background:#3d6fb5 !important; }
+label { display:block; margin-top:10px; color:var(--dim); }
+input[type=range] { width:100%; }
+#run { padding:14px 16px; border-radius:8px; background:var(--card); border:2px solid var(--line); }
+#bars { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:10px 0; }
+progress { display:block; width:100%; height:12px; accent-color:#fff; }
+#login { max-width:320px; margin:14vh auto; padding:0 16px; }
+#login input { width:100%; font-size:24px; padding:10px; margin:6px 0 12px; border-radius:8px; border:2px solid var(--line); background:var(--card); color:#fff; }
+#login button { width:100%; }
+
+/* Simple view: shots only, nothing about cameras */
+.simple .full, body:not(.simple) .easy { display:none !important; }
+#easyBox { flex:6 0 0; min-height:min-content; display:flex; flex-direction:column; }
+#easyBox h2 { font-size:20px; margin-bottom:8px; }
+#easy { flex:1 0 0; min-height:min-content; display:grid; gap:10px; grid-template-columns:repeat(var(--cols,5),minmax(0,1fr)); grid-auto-rows:minmax(48px,1fr); }
+.tile { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; padding:0; overflow:hidden; border-width:4px; border-radius:10px; text-align:left; }
+.tile .shot { flex:1 1 0; min-height:0; position:relative; display:grid; place-items:center; width:100%; overflow:hidden; background:#080c15; color:#93a1b5; font-size:15px; }
+.tile > span:last-child { flex:none; display:flex; align-items:center; width:100%; min-height:40px; padding:3px 10px; }
+.tile .shot:has(img:not([hidden])) > span { display:none; }
+.tile b { font-size:20px; font-weight:600; line-height:1.15; }
+.tile small { position:absolute; top:4px; right:4px; padding:1px 8px; border-radius:4px; background:#33425a; color:#fff; font-size:14px; font-weight:700; }
+.tile small:empty { display:none; }
+.tile.is-live small { background:var(--live); }
+.tile.is-next small { background:var(--next); }
+.tight .tile b { font-size:17px; }
+/* Too short for pictures: names only */
+.bare .shot { display:none; }
+.bare .tile > span:last-child { flex:1; flex-direction:column; align-items:flex-start; justify-content:center; min-height:0; }
+.bare .tile small { position:static; padding:0; background:none; }
+.tile:disabled { border-style:dashed; }
+.tile:disabled img { filter:grayscale(1); opacity:.3; }
+
+@media (max-height:760px) {
+  header, #notes:not(:empty), #run { margin-bottom:8px; }
+  #panel { padding-top:8px; padding-bottom:8px; }
+  #go { font-size:28px; }
+  #go svg { width:min(80px,60%); margin-top:6px; }
+  #go small { margin-top:4px; }
+  .caption { min-height:42px; padding:4px 12px 2px; }
+  .caption strong { font-size:22px; }
+  .key b { font-size:17px; }
+}
+@media (max-height:760px) and (min-width:861px) {
+  #run { display:flex; flex-direction:row-reverse; align-items:center; gap:20px; padding:6px 12px; }
+  #run .row { flex:none; }
+  #run h2 { font-size:16px; }
+  #bars { flex:1; margin:0; font-size:14px; }
+}
+@media (max-width:860px) {
+  .top { grid-template:minmax(min-content,1fr) auto / repeat(2,minmax(0,1fr)); gap:10px;
+    max-height:max(230px, calc((100cqw - 10px) * .28 + 146px)); }
+  #go { grid-column:1/-1; order:3; min-height:68px; font-size:28px; }
+  #go svg { display:none; }
+  #go small { margin-top:2px; }
+  .caption strong { font-size:20px; }
+  .groups { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .group { gap:4px; padding:6px 10px 8px; }
+  .group > div:first-child { display:flex; align-items:baseline; gap:12px; }
+  .keys { grid-template-columns:repeat(var(--count),minmax(0,1fr)); min-height:50px; }
+  .key b { font-size:16px; }
+  body:not(.simple) #panel > #cols { grid-template:minmax(min-content,1fr) auto / minmax(0,1fr); gap:10px; }
+  #control > .cols { grid-template-columns:minmax(0,1fr); }
+  #control .view { aspect-ratio:auto; height:clamp(120px, calc(100vh - 520px), 50vw); }
+  #cams { flex-flow:row wrap; }
+  #cams h2 { display:none; }
+  .cam { flex:1 0 110px; height:116px; max-height:none; }
+  .name-row { font-size:14px; padding-left:6px; }
+  .cam button { padding:2px 6px; }
+}
+@media (max-width:760px) { .name-row { font-size:13px; padding-left:4px; gap:2px; } .cam button { font-size:13px; padding:2px 4px; } }
+@media (max-width:600px) {
+  #panel { padding-left:10px; padding-right:10px; }
+  #group-fixed .key img { display:none; }
+  header { gap:6px 8px; }
+  .brand small { display:none; }
+  .brand img { width:32px; height:32px; }
+  h1 { font-size:17px; }
+  .switch button { min-height:36px; padding:2px 10px; }
+  .pill { padding:5px 9px; font-size:14px; }
+  #easyBox h2 { font-size:14px; }
+  .tight .tile b { font-size:15px; }
+  .tight .tile > span:last-child { padding:3px 6px; }
+  .keys { grid-template-columns:repeat(3,minmax(0,1fr)); min-height:calc(var(--rows3) * 58px - 8px); }
+}
+
+.report { width:min(620px,94vw); max-height:88dvh; overflow:auto; }
+.report .row { justify-content:space-between; }
+.report article { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px;
+  padding:9px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.report article strong { color:var(--next-edge); }
+.report .warn strong, .warn, .missing > span:first-child { color:#ffd27d; }
+.missing > span:first-child { font-weight:700; text-align:center; padding:5px; }
+#checksButton.warn { border-color:#e8b63a; }
+#activity { font-variant-numeric:tabular-nums; }
+#activity article { display:block; }
+#activity small { display:block; color:var(--dim); }
+.permit { background:var(--live); margin:0 0 10px; }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <img src="/logo" alt=""><h1>{{name}}</h1>
+  <div class="dim">{{subtitle}}</div>
+  <label for="pin">PIN</label>
+  <input id="pin" inputmode="numeric" autocomplete="off" required>
+  <button>Unlock</button>
+  <p class="err" id="loginErr" role="alert"></p>
+</form>
+<div id="panel" hidden>
+  <header><div class="brand"><img src="/logo" alt=""><h1>{{name}}<small>{{subtitle}}</small></h1></div>
+    <div class="switch" role="group" aria-label="View"><button id="toSimple">Simple</button><button id="toFull">Full</button></div>
+    <button id="checksButton">Pre-service checks</button>
+    <button id="historyButton" class="full">Activity</button>
+    <span class="dim full" id="picNote"></span><button id="take" class="full">Take preset pictures</button>
+    <span class="pill" id="stream"></span><span class="pill" id="record"></span></header>
+  <div id="notes" role="status"></div>
+  <section id="run" hidden><div class="row"><h2 style="margin-right:auto">Taking preset pictures. Everything else is paused.</h2>
+    <button id="cancel">Cancel</button></div><div id="bars" class="full"></div></section>
+  <div id="cols"><div id="main">
+  <div class="top">
+    <div class="monitor next" id="nextBox"><div class="screen"><span>Pick a shot below</span><img alt="" hidden></div>
+      <div class="caption"><span>Next</span><strong id="nextName"></strong><span id="nextCam"></span></div></div>
+    <button id="go" disabled><span id="goText">Go live</span>
+      <svg aria-hidden="true" viewBox="0 0 120 60"><path d="M4 21 H72 V4 L116 30 L72 56 V39 H4 Z" fill="currentColor"/></svg><small id="goSub"></small></button>
+    <div class="monitor live" id="liveBox"><div class="screen"><span>No picture</span><img alt="" hidden></div>
+      <div class="caption"><span>Live</span><strong id="liveName"></strong><span id="liveCam"></span></div></div>
+  </div>
+  <div id="msg" role="alert"></div>
+  <section class="easy" id="easyBox"><h2>Pick the next shot, check its picture, then press Go live</h2><div id="easy"></div></section>
+  <div class="full" id="stage">
+  <div class="groups" id="groups"></div>
+  <details class="fold" id="more"><summary>Plain cameras and numbered presets <span>(when no named shot fits)</span></summary>
+    <div id="extra"></div></details></div>
+  </div>
+  <aside id="cams" class="full" aria-label="Cameras"></aside></div>
+</div>
+<dialog class="report" id="checksDialog" aria-labelledby="checksTitle">
+  <form method="dialog" class="row"><h2 id="checksTitle">Pre-service checks</h2><button autofocus>Close</button></form>
+  <p class="dim">Updated automatically. Confirm sound on the Wirecast meters and check framing by eye. Layer checks verify shot names only.</p>
+  <div id="checks"></div>
+</dialog>
+<dialog class="report" id="historyDialog" aria-labelledby="historyTitle">
+  <form method="dialog" class="row"><h2 id="historyTitle">Panel activity</h2><button autofocus>Close</button></form>
+  <p class="dim">Last 80 panel actions since startup, newest first. Each login gets a session number. Times use the panel computer’s clock.</p>
+  <div id="activity"></div>
+</dialog>
+<dialog id="control" aria-labelledby="controlName">
+  <div class="row"><h2 id="controlName"></h2><button id="controlClose" autofocus>Close</button></div>
+  <div class="cols"><div class="view"><span>No picture</span><img alt="" hidden></div><div id="pads"></div></div>
+</dialog>
+<dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText">
+  <h2 id="askTitle">Take preset pictures?</h2>
+  <p id="askText">This will move both cameras to capture reference photos. Do not proceed if you are live streaming.</p>
+  <div class="row"><button id="askNo" autofocus>Cancel</button><button id="askYes">Move cameras and take pictures</button></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const client = Math.random().toString(36).slice(2);
+let gesture = Date.now(), msgTimer, held = null, built = '', key = null, last = null, controlled = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+async function api(path, body) {
+  const opt = body ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) } : {};
+  if (path === '/api/state' && AbortSignal.timeout) opt.signal = AbortSignal.timeout(5000);
+  const r = await fetch(path, opt);
+  const data = await r.json();
+  if (r.status === 401) showLogin();
+  if (!r.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+function say(text) {
+  $('msg').textContent = text;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => $('msg').textContent = '', 8000);
+}
+const run = (path, body) => api(path, body).then(() => { if (!/ptz.(move|stop)/.test(path)) refresh(); }, e => say(e.message));
+function showLogin() { release(); $('checksDialog').close(); $('historyDialog').close(); $('ask').close(); $('control').close(); $('panel').hidden = true; $('login').hidden = false; }
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('/api/login', { pin: $('pin').value.trim() });
+    $('pin').value = $('loginErr').textContent = '';
+    $('login').hidden = true; $('panel').hidden = false;
+    refresh();
+  } catch (err) { $('loginErr').textContent = err.message; }
+};
+// Send what this page was showing, so GO LIVE can refuse if it has changed.
+$('go').onclick = () => { if (key) { $('go').disabled = true; run('/api/go', { key }); } };
+$('take').onclick = () => { release(); $('ask').showModal(); };
+$('askNo').onclick = () => $('ask').close();
+$('askYes').onclick = () => { $('ask').close(); run('/api/pictures/start', {}); };
+$('cancel').onclick = () => run('/api/pictures/cancel', {});
+
+// The view is remembered on this computer. Adding #simple or #full to the
+// address opens that view, so a shortcut can always start in the right one.
+let simple = false;
+try { simple = localStorage.getItem('view') === 'simple'; } catch (e) {}
+function setView(on) {
+  release();
+  $('control').close();
+  simple = on;
+  document.body.classList.toggle('simple', on);
+  $('toSimple').setAttribute('aria-pressed', on);
+  $('toFull').setAttribute('aria-pressed', !on);
+  try { localStorage.setItem('view', on ? 'simple' : 'full'); } catch (e) {}
+  $('msg').textContent = '';
+  if (last) render(last);
+  arrange();
+}
+function readHash() {
+  if (location.hash === '#simple' || location.hash === '#full') setView(location.hash === '#simple');
+}
+for (const [id, on] of [['toSimple', true], ['toFull', false]]) $(id).onclick = () => {
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  setView(on);
+};
+addEventListener('hashchange', readHash);
+
+function setImage(img, url) {
+  img.hidden = !url;
+  if (url && img.dataset.url !== url) { img.dataset.url = url; img.src = url; }
+}
+const EASY_LOOKS = { live:'On now', next:'Next', locked:'Not available' };
+const LOOKS = { live:'Live', next:'Next', locked:'Locked', missing:'Not in Wirecast' };
+function paint(button, look) {
+  button.classList.toggle('is-live', look === 'live');
+  button.classList.toggle('is-next', look === 'next');
+  button.disabled = look === 'locked' || look === 'missing' || look === 'off';
+}
+
+// Every camera, then any moving one that is missing from the plain list.
+function cameraList(st) {
+  return [...st.plain.map((p, i) => ({ name: p.label, look: p.look, camera: p.camera, feed: i })),
+    ...st.cameras.filter(c => !st.plain.some(p => p.camera === c.id)).map(c => ({ name: c.name, camera: c.id }))];
+}
+
+function build(st) {
+  $('control').close();
+  $('cams').replaceChildren(el('h2', '', 'Cameras'), ...cameraList(st).map((c, i) => {
+    const card = el('div', 'cam'), view = el('div', 'view'), img = el('img'), text = el('div', 'name-row');
+    card.id = 'cam-' + i; img.alt = ''; img.hidden = true;
+    view.append(el('span', '', 'No picture'), img, el('small'));
+    text.append(el('span', '', c.name)); card.append(view, text);
+    if (c.camera) {
+      const b = el('button', '', 'Control'); b.setAttribute('aria-label', 'Control ' + c.name);
+      b.onclick = () => { controlled = c.camera; render(last); $('control').showModal(); };
+      text.append(b);
+    }
+    return card;
+  }));
+  const groups = [...st.cameras.map(c => [c.id, c.name]), ['fixed', 'Fixed cameras']];
+  $('groups').replaceChildren(...groups.map(([id, name]) => {
+    const g = el('section', 'group'), keys = el('div', 'keys');
+    const mine = st.shots.map((s, i) => [s, i]).filter(([s]) => s.group === id);
+    const cols = id === 'fixed' ? 1 : Math.max(1, Math.ceil(mine.length / 2));
+    for (const [name, n] of [['cols', cols], ['rows', Math.ceil(mine.length / cols)],
+      ['count', Math.max(1, mine.length)], ['rows3', Math.ceil(mine.length / 3)]]) keys.style.setProperty('--' + name, n);
+    for (const [s, i] of mine) {
+      const b = el('button', 'key'), img = el('img'), text = el('span');
+      b.id = 'shot-' + i; img.alt = ''; img.hidden = true; img.onerror = () => img.hidden = true;
+      text.append(el('b', '', s.name), el('small')); b.append(img, text);
+      b.onclick = () => run('/api/shot', { index: i });
+      keys.append(b);
+    }
+    g.id = 'group-' + id;
+    const head = el('div'); head.append(el('h2', '', name), el('p', '', id === 'fixed' ? 'These never move.' : ''));
+    g.append(head, keys);
+    return g;
+  }));
+  $('easy').replaceChildren(...st.easy.shots.map((s, i) => {
+    const b = el('button', 'tile'), shot = el('span', 'shot'), img = el('img'), text = el('span');
+    b.id = 'easy-' + i; img.alt = ''; img.hidden = true; img.onerror = () => img.hidden = true;
+    shot.append(el('span', '', 'No picture yet'), img);
+    text.append(el('b', '', s.name), el('small')); b.append(shot, text);
+    b.onclick = () => run('/api/easy', { index: i });
+    return b;
+  }));
+  const plain = el('div', 'row'); plain.append(el('span', 'name', 'Camera as it is now'));
+  st.plain.forEach((p, i) => {
+    const b = el('button', '', p.label); b.id = 'plain-' + i;
+    b.onclick = () => run('/api/plain', { index: i }); plain.append(b);
+  });
+  $('extra').replaceChildren(plain, ...st.cameras.map(c => {
+    const row = el('div', 'row'); row.id = 'presets-' + c.id; row.style.marginTop = '12px';
+    row.append(el('span', 'name'));
+    for (let n = 1; n <= 9; n++) {
+      const b = el('button', '', n); b.setAttribute('aria-label', c.name + ' preset ' + n);
+      b.onclick = () => run('/api/ptz/preset', { camera: c.id, number: n }); row.append(b);
+    }
+    return row;
+  }));
+  $('pads').replaceChildren(...st.cameras.map(buildPad));
+  arrange();
+}
+
+// Simple view: use the number of columns that makes the pictures largest. Not run
+// when only a note appears, so that tiles do not change places under a finger.
+function arrange() {
+  const box = $('easy'), n = box.children.length, gap = 10, label = 48;
+  if (!simple || !n || $('panel').hidden) return;
+  box.style.setProperty('--cols', n);  // one row, to measure the room there is
+  const W = box.clientWidth, H = box.clientHeight;
+  const best = size => {
+    let top = null;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols), w = (W - gap * (cols - 1)) / cols, h = (H - gap * (rows - 1)) / rows;
+      const score = w < 105 && cols > 1 ? -1 : size(w, h);
+      if (!top || score > top.score) top = { cols, w, h, score };
+    }
+    return top;
+  };
+  let pick = best((w, h) => Math.min(w, (h - label) * 16 / 9));
+  const bare = pick.score < 80;
+  if (bare) pick = best((w, h) => Math.min(w, h * 2.5));
+  box.style.setProperty('--cols', pick.cols);
+  box.classList.toggle('bare', bare);
+  box.classList.toggle('tight', pick.w < 180);
+}
+addEventListener('resize', arrange);
+
+$('checksButton').onclick = () => $('checksDialog').showModal();
+$('historyButton').onclick = () => $('historyDialog').showModal();
+
+function reports(st) {
+  const rows = st.checks || [{label:"Panel update", ok:false, detail:"Restart the panel service"}];
+  const count = rows.filter(r => !r.ok).length;
+  $('checksButton').classList.toggle('warn', count > 0);
+  $('checksButton').textContent = count ? 'Pre-service checks (' + count + ')' : 'Pre-service checks ✓';
+  function update(node, items, build, empty) {
+    const value = JSON.stringify(items);
+    if (node.dataset.value === value) return;
+    node.dataset.value = value;
+    node.replaceChildren(...(items.length ? items.map(build) : [empty]));
+  }
+  update($('checks'), rows, r => {
+    const row = el('article', r.ok ? '' : 'warn');
+    row.append(el('span', '', r.label), el('strong', '', (r.ok ? '✓ ' : '⚠ ') + r.detail));
+    return row;
+  }, 'Waiting for checks');
+  update($('activity'), st.activity || [], r => {
+    const row = el('article', r.error ? 'warn' : '');
+    row.append(el('small', '', r.time + ' · Session ' + r.session),
+      el('span', '', r.action + (r.error ? ' — ' + r.error : ' · Accepted')));
+    return row;
+  }, 'No panel actions yet');
+}
+
+function monitor(img, url, idle = '') {
+  const box = img.parentElement;
+  const message = text => {
+    img.hidden = true;
+    box.classList.toggle('missing', !idle);
+    box.querySelector('span').textContent = idle || text;
+  };
+  if (!url) {
+    if (img.hasAttribute('src')) img.removeAttribute('src');
+    clearTimeout(img.expiry);
+    img.dataset.url = '';
+    message(img.dataset.seen ? 'Preview lost' : 'Preview unavailable');
+    return;
+  }
+  if (img.dataset.url === url) return;
+  const source = url.split('?')[0];
+  if (img.dataset.url?.split('?')[0] !== source) {
+    delete img.dataset.seen;
+    message('Loading preview…');
+  }
+  img.dataset.url = url;
+  img.onerror = () => { img.dataset.url = ''; message('Preview unavailable'); };
+  img.onload = () => {
+    if (!img.dataset.url) return;
+    clearTimeout(img.expiry);
+    img.expiry = setTimeout(() => {
+      message('Preview lost');
+      img.dataset.url = '';
+    }, 5000);
+    img.dataset.seen = 'yes';
+    img.hidden = false;
+    box.classList.remove('missing');
+  };
+  img.src = url;
+}
+
+function render(st) {
+  reports(st);
+  const shape = JSON.stringify([st.easy.shots.map(s => s.name), st.shots.map(s => [s.name, s.group]), st.plain.map(p => [p.label, p.camera]), st.cameras.map(c => c.id)]);
+  if (shape !== built) { release(); built = shape; build(st); }
+  last = st; key = st.key;
+  const busy = st.pictures.running;
+  const pill = (node, name, on) => {
+    node.textContent = on == null ? name + ' unknown' : on ? name + ' on' : name + ' off';
+    node.classList.toggle('on', !!on);
+  };
+  pill($('stream'), 'Streaming', st.streaming); pill($('record'), 'Recording', st.recording);
+  const notes = st.ok ? (simple ? st.easy.notes : st.notes) : [st.error];
+  if ($('notes').dataset.text !== JSON.stringify(notes)) {
+    $('notes').dataset.text = JSON.stringify(notes);
+    $('notes').replaceChildren(...notes.map(n => el('div', '', n)));
+  }
+
+  const feed = d => st.ok && d && st.previews && d.feed != null && st.previews[d.feed] != null ? '/api/preview/' + d.feed + '?' + st.previews[d.feed] : '';
+  const now = simple ? st.easy : st;
+  for (const [side, d] of [['next', now.next], ['live', now.live]]) {
+    $(side + 'Box').classList.toggle('set', !!d);
+    monitor($(side + 'Box').querySelector('img'), feed(d), side === 'next' && !d && st.ok ? 'Pick a shot below' : '');
+    $(side + 'Name').textContent = d ? d.name : st.ok ? 'Pick a shot' : 'Unknown';
+    $(side + 'Cam').textContent = d && !simple && d.source !== d.name ? d.source : '';
+  }
+  $('go').disabled = !st.next || !!st.wait || busy;
+  $('goText').textContent = st.wait ? 'Wait' : 'Go live';
+  $('goSub').textContent = st.wait && simple ? 'Getting the shot ready' : st.wait || (!st.next ? (st.ok ? 'Pick a shot first' : 'Waiting for Wirecast')
+    : st.also.length && !simple ? 'Also: ' + st.also.join(', ') : 'Ready');
+
+  st.shots.forEach((s, i) => {
+    const b = $('shot-' + i); paint(b, busy ? 'off' : s.look);
+    b.querySelector('small').textContent = LOOKS[s.look] || '';
+    setImage(b.querySelector('img'), s.picture ? '/api/still/' + s.picture : '');
+  });
+  st.easy.shots.forEach((s, i) => {
+    const b = $('easy-' + i); paint(b, busy ? 'off' : s.look);
+    b.querySelector('small').textContent = EASY_LOOKS[s.look] || '';
+    setImage(b.querySelector('img'), s.picture ? '/api/still/' + s.picture : '');
+  });
+  st.plain.forEach((p, i) => paint($('plain-' + i), busy ? 'off' : p.look));
+  for (const c of st.cameras) {
+    const g = $('group-' + c.id);
+    g.classList.toggle('live', c.live);
+    g.querySelector('p').textContent = c.error || c.message;
+    g.querySelector('p').classList.toggle('err', !!c.error);
+    const row = $('presets-' + c.id);
+    row.querySelector('.name').textContent = c.name + (c.live ? ', on air' : ', go to preset');
+    row.querySelectorAll('button').forEach(b => b.disabled = c.locked || busy);
+    const pad = $('pad-' + c.id);
+    pad.classList.toggle('live', c.live);
+    pad.hidden = c.id !== controlled;
+    if (c.id === controlled) $('controlName').textContent = c.name + (c.live ? ' (LIVE)' : '');
+    const permit = pad.querySelector('.permit');
+    if (!c.live || busy || !st.ok) permit.setAttribute('aria-pressed', 'false');
+    const allowed = permit.getAttribute('aria-pressed') === 'true';
+    permit.hidden = !c.live || busy || !st.ok;
+    permit.textContent = allowed ? 'Lock live movement' : 'Enable live movement';
+    const blocked = busy || !st.ok || (c.live ? !allowed : c.locked);
+    if (held?.camera === c.id && blocked) release();
+    pad.querySelector('.care').textContent = c.live ? 'On air. Viewers will see any movement.' : c.message;
+    pad.querySelectorAll('.ptz button').forEach(b => b.disabled = blocked);
+  }
+
+  cameraList(st).forEach((c, i) => {
+    const card = $('cam-' + i), button = card.querySelector('button');
+    const live = c.look === 'live' || st.cameras.some(m => m.id === c.camera && m.live);
+    card.classList.toggle('is-live', live);
+    card.classList.toggle('is-next', !live && c.look === 'next');
+    card.querySelector('small').textContent = live ? 'Live' : c.look === 'next' || c.look === 'missing' ? LOOKS[c.look] : '';
+    monitor(card.querySelector('img'), feed(c));
+    if (button) button.disabled = busy || !st.ok;
+  });
+  monitor($('control').querySelector('img'), feed(cameraList(st).find(c => c.camera && c.camera === controlled)));
+  if (busy || !st.ok) $('control').close();
+
+  $('run').hidden = !busy;
+  if (busy) $('bars').replaceChildren(...st.pictures.progress.map(p => {
+    const d = el('div', '', p.name + ': ' + p.now + ', ' + p.done + ' of ' + p.total);
+    const bar = el('progress'); bar.max = p.total; bar.value = p.done; bar.setAttribute('aria-label', p.name); d.append(bar);
+    return d;
+  }));
+  const off = !st.ok || st.streaming || st.recording;
+  $('take').disabled = off || busy;
+  if (off || busy) $('ask').close();  // streaming has started, or a run is under way
+  $('picNote').textContent = busy ? '' : off && st.ok ? 'Pictures: not while ' + (st.streaming ? 'streaming' : 'recording') : st.pictures.result;
+}
+
+function release() {
+  if (!held) return;
+  const h = held; held = null;
+  clearInterval(h.timer); h.button.classList.remove('held');
+  run('/api/ptz/stop', { camera: h.camera, client, gesture: h.gesture });
+}
+function hold(button, camera, dir, speed) {
+  release();
+  const g = ++gesture;
+  const allowLive = $('pad-' + camera).querySelector('.permit').getAttribute('aria-pressed') === 'true';
+  const beat = () => run('/api/ptz/move', { camera, client, gesture: g, allowLive, speed: +speed.value,
+    pan: dir[0], tilt: dir[1], zoom: dir[2] });
+  button.classList.add('held');
+  held = { button, camera, gesture: g, timer: setInterval(beat, 250) };
+  beat();
+}
+function buildPad(c) {
+  const card = el('div'); card.id = 'pad-' + c.id;
+  const speed = el('input'); speed.type = 'range'; speed.min = 1; speed.max = 10; speed.value = 4;
+  const holdBtn = (text, label, dir) => {
+    const b = el('button', '', text); b.setAttribute('aria-label', c.name + ' ' + label);
+    b.onpointerdown = e => { if (e.button) return; b.setPointerCapture(e.pointerId); hold(b, c.id, dir, speed); };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = b.onblur = release;
+    b.onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); hold(b, c.id, dir, speed); } };
+    b.onkeyup = release; b.oncontextmenu = e => e.preventDefault();
+    return b;
+  };
+  const pad = el('div', 'pad');
+  [['↖','up left',-1,1],['↑','up',0,1],['↗','up right',1,1],['←','left',-1,0],null,['→','right',1,0],
+   ['↙','down left',-1,-1],['↓','down',0,-1],['↘','down right',1,-1]].forEach(d =>
+    pad.append(d ? holdBtn(d[0], d[1], [d[2], d[3], 0]) : el('span')));
+  const zoom = el('div', 'zoom');
+  zoom.append(holdBtn('Zoom +', 'zoom in', [0,0,1]), holdBtn('Zoom −', 'zoom out', [0,0,-1]));
+  const row = el('div', 'ptz'); row.append(pad, zoom);
+  const lab = el('label', '', 'Speed'); lab.append(speed);
+  const permit = el('button', 'permit');
+  permit.setAttribute('aria-pressed', 'false');
+  permit.onclick = () => {
+    release();
+    permit.setAttribute('aria-pressed', String(permit.getAttribute('aria-pressed') !== 'true'));
+    render(last);
+  };
+  card.append(el('p', 'care'), permit, row, lab);
+  return card;
+}
+$('control').onclose = () => {
+  release();
+  $('pads').querySelectorAll('.permit').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  controlled = null;
+};  // Esc or Close also stops a held move
+$('controlClose').onclick = () => $('control').close();
+addEventListener('blur', release);
+document.addEventListener('visibilitychange', () => document.hidden && release());
+
+setView(simple);
+readHash();
+let asked = 0;
+async function refresh() {
+  const mine = ++asked;
+  try {
+    const st = await api('/api/state');
+    if (mine !== asked) return;  // a newer answer is on its way
+    const first = $('panel').hidden;
+    $('login').hidden = true; $('panel').hidden = false;
+    render(st);
+    if (first) arrange();
+  } catch (e) {
+    if (mine !== asked || !$('login').hidden) return;
+    $('panel').hidden = false;
+    const error = 'Lost contact with the control panel service.';
+    if (last) {
+      const off = x => ({ ...x, look: 'off' });
+      render({ ...last, ok: false, error, previews: null, checks: [{label:"Panel", ok:false, detail:error}], live: null, next: null, key: null, wait: null, also: [],
+        streaming: null, recording: null, shots: last.shots.map(off),
+        easy: { live: null, next: null, notes: [], shots: last.easy.shots.map(off) }, plain: last.plain.map(off),
+        cameras: last.cameras.map(c => ({ ...c, live: false, locked: true, message: '' })) });
+    } else $('notes').replaceChildren(el('div', '', error));
+  }
+}
+(async function poll() { await refresh(); setTimeout(poll, 700); })();
+</script>
+</body>
+</html>

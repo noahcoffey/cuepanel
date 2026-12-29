@@ -1,0 +1,34 @@
+# Local settings: holds the panel PIN and camera addresses.
+# server.py creates a fresh one if it is missing.
+config.json
+
+# Pictures of each preset, and where each one points
+stills/
+positions.json
+*.part
+
+# Written by previews.py each time it starts
+ndi/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs
+*.log
+
+# Local overrides and private deployment archives
+.claude/
+.env*
+*.zip
+private/
+config.*.json
+!config.example.json
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

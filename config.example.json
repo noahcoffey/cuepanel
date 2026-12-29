@@ -1,0 +1,284 @@
+{
+  "host": "127.0.0.1",
+  "port": 8765,
+  "previews": true,
+  "preview_ips": [
+    "192.0.2.11",
+    "192.0.2.12",
+    "192.0.2.13",
+    "192.0.2.14",
+    "192.0.2.15"
+  ],
+  "named_shots": [
+    {
+      "name": "Podium",
+      "shot": "Camera L",
+      "camera": "left",
+      "preset": 1,
+      "clear": true
+    },
+    {
+      "name": "Audience",
+      "shot": "Camera L",
+      "camera": "left",
+      "preset": 2,
+      "clear": true
+    },
+    {
+      "name": "Stage",
+      "shot": "Camera L",
+      "camera": "left",
+      "preset": 3,
+      "clear": true
+    },
+    {
+      "name": "Host",
+      "shot": "Camera L",
+      "camera": "left",
+      "preset": 4,
+      "clear": true
+    },
+    {
+      "name": "Left",
+      "shot": "Camera L",
+      "camera": "left",
+      "preset": 5,
+      "clear": false
+    },
+    {
+      "name": "Band left",
+      "shot": "Camera L",
+      "camera": "left",
+      "preset": 6,
+      "clear": true
+    },
+    {
+      "name": "Band",
+      "shot": "Camera R",
+      "camera": "right",
+      "preset": 1,
+      "clear": true
+    },
+    {
+      "name": "Guest",
+      "shot": "Camera R",
+      "camera": "right",
+      "preset": 2,
+      "clear": true
+    },
+    {
+      "name": "Speaker",
+      "shot": "Camera R",
+      "camera": "right",
+      "preset": 3,
+      "clear": true
+    },
+    {
+      "name": "Right",
+      "shot": "Camera R",
+      "camera": "right",
+      "preset": 5,
+      "clear": false
+    },
+    {
+      "name": "Entrance",
+      "shot": "Camera 3",
+      "clear": true
+    },
+    {
+      "name": "Desk",
+      "shot": "Camera 2",
+      "clear": false
+    },
+    {
+      "name": "Camera 1",
+      "shot": "Camera 1",
+      "clear": true
+    }
+  ],
+  "easy_shots": [
+    {
+      "name": "Entrance",
+      "from": [
+        {
+          "shot": "Camera 3"
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Band",
+      "from": [
+        {
+          "camera": "right",
+          "preset": 1
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Podium",
+      "from": [
+        {
+          "camera": "left",
+          "preset": 1
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Guest",
+      "from": [
+        {
+          "camera": "right",
+          "preset": 2
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Host",
+      "from": [
+        {
+          "camera": "left",
+          "preset": 4
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Speaker",
+      "from": [
+        {
+          "camera": "right",
+          "preset": 3
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Band left",
+      "from": [
+        {
+          "camera": "left",
+          "preset": 6
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Desk",
+      "from": [
+        {
+          "shot": "Camera 2"
+        }
+      ],
+      "clear": false
+    },
+    {
+      "name": "Stage",
+      "from": [
+        {
+          "camera": "left",
+          "preset": 3
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Audience",
+      "from": [
+        {
+          "camera": "left",
+          "preset": 2
+        }
+      ],
+      "clear": true
+    },
+    {
+      "name": "Left",
+      "from": [
+        {
+          "camera": "left",
+          "preset": 5
+        }
+      ],
+      "clear": false
+    },
+    {
+      "name": "Right",
+      "from": [
+        {
+          "camera": "right",
+          "preset": 5
+        }
+      ],
+      "clear": false
+    },
+    {
+      "name": "Wide Center",
+      "from": [
+        {
+          "shot": "Camera 1"
+        }
+      ],
+      "clear": true
+    }
+  ],
+  "scene": {
+    "1": "Logo",
+    "4": "Microphone",
+    "5": "Background"
+  },
+  "clear_layer": {
+    "2": "Clear Layer"
+  },
+  "preset_seconds": 6,
+  "shots": [
+    {
+      "match": "Camera 1",
+      "label": "Camera 1",
+      "ndi": "CAM-1 (Program)"
+    },
+    {
+      "match": "Camera 2",
+      "label": "Camera 2",
+      "ndi": "CAM-2 (Program)"
+    },
+    {
+      "match": "Camera 3",
+      "label": "Camera 3",
+      "ndi": "CAM-3 (Program)"
+    },
+    {
+      "match": "Camera L",
+      "label": "Left Camera",
+      "ndi": "CAM-4 (Program)"
+    },
+    {
+      "match": "Camera R",
+      "label": "Right Camera",
+      "ndi": "CAM-5 (Program)"
+    }
+  ],
+  "cameras": [
+    {
+      "id": "left",
+      "name": "Left Camera",
+      "ip": "192.0.2.14",
+      "port": 5678
+    },
+    {
+      "id": "right",
+      "name": "Right Camera",
+      "ip": "192.0.2.15",
+      "port": 5678
+    }
+  ],
+  "branding": {
+    "name": "CuePanel",
+    "subtitle": "Wirecast control",
+    "accent": "#245ca8",
+    "logo_png": ""
+  }
+}
