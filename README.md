@@ -8,6 +8,8 @@ CuePanel is a browser-based switcher for volunteer video teams. An operator can 
 
 When two cameras cover the same shot, the panel can use the one that's off air. If getting the shot would require moving the live camera, the preset stays locked.
 
+![CuePanel Simple View with Band live, Podium queued next, and ten named shot buttons](docs/simple-view.png)
+
 ## Try it without equipment
 
 The simulator runs the panel with a pretend Wirecast document, two moving cameras and three fixed cameras. It leaves your real cameras and local configuration alone. Python 3.12 or 3.14 is a good starting point. Pillow supplies the simulated pictures.
